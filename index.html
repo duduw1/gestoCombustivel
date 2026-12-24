@@ -186,7 +186,7 @@
         let vehiclesList = [];
         let refuelsList = [];
         let currentFuelType = 'COMUM';
-        let monthlyBudget = parseFloat(localStorage.getItem('monthly_budget') || '250.00');
+        let monthlyBudget = 250.00;
 
         let isCalculating = false;
 
@@ -210,6 +210,18 @@
 
                 populateVehicleSelect();
                 renderVehicleCards();
+
+                // Fetch budget for current month (YYYY-MM)
+                const currentMonthYear = new Date().toISOString().slice(0, 7);
+                const { data: bData } = await supabaseClient
+                    .from('budgets')
+                    .select('*')
+                    .eq('month_year', currentMonthYear)
+                    .maybeSingle();
+
+                if (bData && bData.amount) {
+                    monthlyBudget = bData.amount;
+                }
 
                 // Fetch refuels
                 const { data: rData, error: rError } = await supabaseClient
@@ -248,7 +260,6 @@
             }
         }
 
-        // Automatic currency decimal formatting as you type (e.g. typing 560 becomes 5.60 or 56,00)
         function formatCurrencyInput(input) {
             let value = input.value.replace(/\D/g, '');
             if (!value) {
@@ -259,7 +270,6 @@
             input.value = num.toFixed(2);
         }
 
-        // Robust number parser supporting both comma and dot
         function parseNum(val) {
             if (!val) return 0;
             const clean = val.toString().replace(',', '.');
@@ -350,11 +360,19 @@
             document.getElementById('budgetModal').classList.add('hidden');
         }
 
-        function saveBudget() {
+        async function saveBudget() {
             const val = parseNum(document.getElementById('inputBudget').value);
             if (!isNaN(val) && val >= 0) {
                 monthlyBudget = val;
-                localStorage.setItem('monthly_budget', monthlyBudget.toString());
+                const currentMonthYear = new Date().toISOString().slice(0, 7);
+                try {
+                    await supabaseClient.from('budgets').upsert({
+                        month_year: currentMonthYear,
+                        amount: monthlyBudget
+                    });
+                } catch (e) {
+                    console.error("Erro ao salvar orçamento:", e);
+                }
                 updateDashboardStats();
                 closeBudgetModal();
             }
@@ -380,20 +398,18 @@
             saveBtn.disabled = true;
 
             try {
-                // Handle file upload if user selected a photo
                 const fileInput = document.getElementById('refuelPhotoFile');
                 if (fileInput.files && fileInput.files[0]) {
                     const file = fileInput.files[0];
                     const fileName = `receipt_${Date.now()}_${file.name}`;
-                    const { data: uploadData, error: uploadError } = await supabaseClient.storage
+                    const { error: uploadError } = await supabaseClient.storage
                         .from('receipts')
                         .upload(fileName, file);
 
                     if (uploadError) {
-                        throw new Error("Erro ao enviar foto. Certifique-se de criar o bucket 'receipts' no Supabase e liberar políticas de Insert/Select públicas.");
+                        throw new Error("Erro ao enviar foto. Verifique se o bucket 'receipts' existe e tem política pública.");
                     }
 
-                    // Get public URL
                     const { data: urlData } = supabaseClient.storage
                         .from('receipts')
                         .getPublicUrl(fileName);
@@ -401,7 +417,6 @@
                     photoUri = urlData.publicUrl;
                 }
 
-                // Ensure price per liter is calculated if missing
                 const finalPrice = price > 0 ? price : (total / liters);
 
                 const refuelObj = {
