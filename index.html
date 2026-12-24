@@ -117,17 +117,17 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Preço / Litro (R$)</label>
-                        <input type="number" step="0.001" id="refuelPrice" oninput="recalculate('price')" class="w-full p-2.5 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none">
+                        <input type="text" inputmode="decimal" id="refuelPrice" oninput="recalculate('price')" class="w-full p-2.5 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="5.89">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Litros</label>
-                        <input type="number" step="0.01" id="refuelLiters" oninput="recalculate('liters')" class="w-full p-2.5 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none">
+                        <input type="text" inputmode="decimal" id="refuelLiters" oninput="recalculate('liters')" class="w-full p-2.5 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="10.5">
                     </div>
                 </div>
 
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Valor Total (R$)</label>
-                    <input type="number" step="0.01" id="refuelTotal" oninput="recalculate('total')" class="w-full p-2.5 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none font-bold text-emerald-700">
+                    <input type="text" inputmode="decimal" id="refuelTotal" oninput="recalculate('total')" class="w-full p-2.5 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none font-bold text-emerald-700" placeholder="60.00">
                 </div>
 
                 <div>
@@ -146,7 +146,7 @@
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Foto do Comprovante (Opcional)</label>
                     <input type="file" id="refuelPhotoFile" accept="image/*" class="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100">
-                    <p id="photoStatus" class="text-[10px] text-slate-400 mt-1">Toque para escolher da galeria ou tirar foto.</p>
+                    <p id="photoStatus" class="text-[10px] text-slate-400 mt-1">Escolha da galeria ou tire foto.</p>
                 </div>
             </div>
 
@@ -163,7 +163,7 @@
             <h3 class="text-lg font-bold text-slate-900">Definir Orçamento do Mês</h3>
             <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Valor do Orçamento (R$)</label>
-                <input type="number" step="0.01" id="inputBudget" class="w-full p-3 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none font-bold text-lg">
+                <input type="text" inputmode="decimal" id="inputBudget" class="w-full p-3 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none font-bold text-lg" placeholder="250.00">
             </div>
             <div class="flex space-x-3 pt-2">
                 <button onclick="closeBudgetModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl font-medium transition text-sm">Cancelar</button>
@@ -248,10 +248,14 @@
             }
         }
 
-        // Smart flexible calculation:
-        // - If Liters + Total are filled -> calculates Price per liter (Total / Liters)
-        // - If Price + Liters are filled -> calculates Total (Price * Liters)
-        // - If Price + Total are filled -> calculates Liters (Total / Price)
+        // Robust number parser supporting both comma (,) and dot (.)
+        function parseNum(val) {
+            if (!val) return 0;
+            const clean = val.toString().replace(',', '.');
+            return parseFloat(clean) || 0;
+        }
+
+        // Smart flexible calculation supporting commas and dots
         function recalculate(source) {
             if (isCalculating) return;
             isCalculating = true;
@@ -260,9 +264,9 @@
             const litersEl = document.getElementById('refuelLiters');
             const totalEl = document.getElementById('refuelTotal');
 
-            let price = parseFloat(priceEl.value) || 0;
-            let liters = parseFloat(litersEl.value) || 0;
-            let total = parseFloat(totalEl.value) || 0;
+            let price = parseNum(priceEl.value);
+            let liters = parseNum(litersEl.value);
+            let total = parseNum(totalEl.value);
 
             if (source === 'liters' || source === 'total') {
                 if (liters > 0 && total > 0) {
@@ -331,7 +335,7 @@
         }
 
         function saveBudget() {
-            const val = parseFloat(document.getElementById('inputBudget').value);
+            const val = parseNum(document.getElementById('inputBudget').value);
             if (!isNaN(val) && val >= 0) {
                 monthlyBudget = val;
                 localStorage.setItem('monthly_budget', monthlyBudget.toString());
@@ -343,10 +347,10 @@
         async function saveRefuel() {
             const editId = document.getElementById('editRefuelId').value;
             const vehicleId = parseInt(document.getElementById('refuelVehicle').value);
-            const price = parseFloat(document.getElementById('refuelPrice').value);
-            const liters = parseFloat(document.getElementById('refuelLiters').value);
-            const total = parseFloat(document.getElementById('refuelTotal').value);
-            const odometer = parseFloat(document.getElementById('refuelOdometer').value) || 0;
+            const price = parseNum(document.getElementById('refuelPrice').value);
+            const liters = parseNum(document.getElementById('refuelLiters').value);
+            const total = parseNum(document.getElementById('refuelTotal').value);
+            const odometer = parseNum(document.getElementById('refuelOdometer').value);
             const isFullTank = document.getElementById('refuelFullTank').checked;
             let photoUri = document.getElementById('existingPhotoUri').value;
 
@@ -370,7 +374,7 @@
                         .upload(fileName, file);
 
                     if (uploadError) {
-                        throw new Error("Erro ao enviar foto para o Supabase Storage: " + uploadError.message + " (Certifique-se de criar o bucket público 'receipts' no Supabase)");
+                        throw new Error("Erro ao enviar foto. Certifique-se de criar o bucket 'receipts' no Supabase e liberar políticas de Insert/Select públicas.");
                     }
 
                     // Get public URL
@@ -393,7 +397,7 @@
                     price_per_liter: finalPrice,
                     fuel_type: currentFuelType,
                     odometer: odometer,
-                    is_full_tank: isFullTank,
+                    is_full_tank: isFull_Tank = isFullTank,
                     photo_uri: photoUri
                 };
 
