@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestor de Gastos - Versão Web</title>
+    <title>Gestor de Combustível</title>
     <!-- Favicon -->
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⛽</text></svg>">
     <!-- Tailwind CSS -->
@@ -11,56 +11,75 @@
     <!-- Supabase JS SDK -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col font-sans">
     <!-- Header -->
-    <header class="bg-emerald-700 text-white shadow-md py-4 px-6 flex justify-between items-center">
+    <header class="bg-emerald-700 text-white shadow-lg py-4 px-6 flex justify-between items-center sticky top-0 z-40">
         <div class="flex items-center space-x-3">
             <span class="text-2xl">⛽</span>
-            <h1 class="text-xl font-bold">Gestor de Combustível - Web</h1>
+            <h1 class="text-xl font-bold tracking-tight">Gestor de Combustível</h1>
         </div>
-        <div id="connectionStatus" class="text-xs bg-emerald-800 px-3 py-1 rounded-full">Conectado ao Supabase ✓</div>
+        <div class="flex items-center space-x-3">
+            <button onclick="openBudgetModal()" class="bg-emerald-800 hover:bg-emerald-900 text-white text-xs px-3 py-2 rounded-lg font-medium transition shadow-sm">
+                ⚙️ Definir Orçamento
+            </button>
+            <button onclick="openRefuelModal()" class="bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs px-4 py-2 rounded-lg font-bold transition shadow-md flex items-center space-x-1">
+                <span>+</span> <span>Abastecer</span>
+            </button>
+        </div>
     </header>
 
     <!-- Main Content -->
-    <main class="flex-1 max-w-6xl w-full mx-auto p-6 space-y-6">
-        <!-- Dashboard Stats -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
-                <p class="text-sm text-slate-500">Gasto Total no Mês</p>
-                <h3 id="totalSpent" class="text-3xl font-bold text-emerald-700 mt-1">R$ 0,00</h3>
+    <main class="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6">
+        <!-- Budget Card -->
+        <section class="bg-emerald-900 text-white p-6 rounded-2xl shadow-md relative overflow-hidden">
+            <div class="relative z-10 space-y-3">
+                <div class="flex justify-between items-center">
+                    <span class="text-xs uppercase tracking-wider text-emerald-300 font-semibold">Orçamento do Mês</span>
+                    <button onclick="openBudgetModal()" class="text-xs text-emerald-200 hover:underline">Alterar</button>
+                </div>
+                <div class="flex items-baseline space-x-2">
+                    <h2 id="totalSpentText" class="text-3xl font-extrabold">R$ 0,00</h2>
+                    <span class="text-emerald-300 text-sm">/ <span id="monthlyBudgetText">R$ 250,00</span></span>
+                </div>
+                <!-- Progress bar -->
+                <div class="w-full bg-emerald-950 rounded-full h-3 overflow-hidden">
+                    <div id="budgetProgressBar" class="bg-amber-400 h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <p id="remainingText" class="text-xs text-emerald-200 font-medium">Restante: R$ 250,00</p>
             </div>
-            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
-                <p class="text-sm text-slate-500">Orçamento Mensal</p>
-                <h3 id="monthlyBudget" class="text-3xl font-bold text-slate-700 mt-1">R$ 250,00</h3>
-            </div>
-            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
-                <p class="text-sm text-slate-500">Saldo Restante</p>
-                <h3 id="remainingBudget" class="text-3xl font-bold text-blue-600 mt-1">R$ 0,00</h3>
-            </div>
-        </div>
+        </section>
 
-        <!-- History Table -->
-        <section class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
-            <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+        <!-- Vehicle Summary Section -->
+        <section class="space-y-3">
+            <h2 class="text-lg font-bold text-slate-800">Resumo por Veículo</h2>
+            <div id="vehicleCardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Vehicle cards will be injected here -->
+            </div>
+        </section>
+
+        <!-- History Section -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex justify-between items-center">
                 <h2 class="text-lg font-bold text-slate-800">Histórico de Abastecimentos</h2>
-                <button onclick="loadData()" class="text-sm text-emerald-600 hover:underline bg-emerald-50 px-3 py-1.5 rounded-lg font-medium">Atualizar Dados</button>
+                <button onclick="loadData()" class="text-xs text-emerald-600 hover:underline font-medium">Atualizar</button>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-sm">
                     <thead>
-                        <tr class="bg-slate-50 text-slate-500 border-b border-slate-100">
+                        <tr class="bg-slate-50 text-slate-500 border-b border-slate-100 text-xs uppercase tracking-wider">
                             <th class="p-4">Data</th>
                             <th class="p-4">Veículo</th>
                             <th class="p-4">Combustível</th>
                             <th class="p-4">Litros</th>
                             <th class="p-4">Preço/L</th>
                             <th class="p-4">Total</th>
-                            <th class="p-4">Comprovante</th>
+                            <th class="p-4">KM</th>
+                            <th class="p-4">Ações</th>
                         </tr>
                     </thead>
                     <tbody id="refuelsTableBody" class="divide-y divide-slate-100">
                         <tr>
-                            <td colspan="7" class="p-6 text-center text-slate-400">Carregando dados do Supabase...</td>
+                            <td colspan="8" class="p-6 text-center text-slate-400">Carregando abastecimentos...</td>
                         </tr>
                     </tbody>
                 </table>
@@ -68,17 +87,103 @@
         </section>
     </main>
 
+    <!-- Refuel Modal -->
+    <div id="refuelModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden justify-center items-center p-4 z-50">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex justify-between items-center border-b pb-3">
+                <h3 id="modalTitle" class="text-lg font-bold text-slate-900">Registrar Abastecimento</h3>
+                <button onclick="closeRefuelModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+            </div>
+            <input type="hidden" id="editRefuelId">
+
+            <div class="space-y-3 text-sm">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Veículo</label>
+                    <select id="refuelVehicle" class="w-full p-2.5 border rounded-xl bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                        <!-- Options filled dynamically -->
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de Combustível</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="setFuelType('COMUM')" id="btnComum" class="p-2 border rounded-xl font-medium text-xs bg-emerald-50 border-emerald-500 text-emerald-700 transition">Comum</button>
+                        <button type="button" onclick="setFuelType('ADITIVADA')" id="btnAditivada" class="p-2 border rounded-xl font-medium text-xs bg-white text-slate-600 transition">Aditivada</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Preço / Litro (R$)</label>
+                        <input type="number" step="0.01" id="refuelPrice" oninput="calculateTotal()" class="w-full p-2.5 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Litros</label>
+                        <input type="number" step="0.01" id="refuelLiters" oninput="calculateTotal()" class="w-full p-2.5 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Valor Total (R$)</label>
+                    <input type="number" step="0.01" id="refuelTotal" oninput="calculateLiters()" class="w-full p-2.5 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none font-bold text-emerald-700">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Quilometragem (KM)</label>
+                    <input type="number" id="refuelOdometer" class="w-full p-2.5 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Ex: 12500">
+                </div>
+
+                <div class="flex items-center justify-between pt-2">
+                    <div>
+                        <span class="font-medium text-slate-800">Completou o Tanque?</span>
+                        <p class="text-xs text-slate-500">Necessário para calcular autonomia</p>
+                    </div>
+                    <input type="checkbox" id="refuelFullTank" checked class="w-5 h-5 accent-emerald-600 rounded">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Link da Foto do Comprovante (Opcional)</label>
+                    <input type="text" id="refuelPhoto" class="w-full p-2.5 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-xs" placeholder="Cole o link da foto ou imagem">
+                </div>
+            </div>
+
+            <div class="flex space-x-3 pt-3 border-t">
+                <button onclick="closeRefuelModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl font-medium transition text-sm">Cancelar</button>
+                <button onclick="saveRefuel()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl font-medium transition text-sm shadow-md">Salvar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Budget Modal -->
+    <div id="budgetModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden justify-center items-center p-4 z-50">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <h3 class="text-lg font-bold text-slate-900">Definir Orçamento do Mês</h3>
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Valor do Orçamento (R$)</label>
+                <input type="number" step="0.01" id="inputBudget" class="w-full p-3 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none font-bold text-lg">
+            </div>
+            <div class="flex space-x-3 pt-2">
+                <button onclick="closeBudgetModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl font-medium transition text-sm">Cancelar</button>
+                <button onclick="saveBudget()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl font-medium transition text-sm shadow-md">Salvar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Footer -->
-    <footer class="bg-white border-t border-slate-100 py-4 text-center text-xs text-slate-400">
-        Gestor de Combustível • Versão Web (Hospedado na Vercel)
+    <footer class="bg-white border-t border-slate-100 py-4 text-center text-xs text-slate-400 mt-auto">
+        Gestor de Combustível • PWA Unificado
     </footer>
 
-    <!-- Script de Integração -->
+    <!-- Script de Integração e Lógica -->
     <script>
         const SUPABASE_URL = "https://aobhxxgkmbkveozcjprs.supabase.co";
         const SUPABASE_KEY = "sb_publishable_vOl86rMBbb1KRkMb9GJTwQ_wXoLf5Xs";
 
         let supabaseClient = null;
+        let vehiclesList = [];
+        let refuelsList = [];
+        let currentFuelType = 'COMUM';
+        let monthlyBudget = parseFloat(localStorage.getItem('monthly_budget') || '250.00');
 
         try {
             supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -91,57 +196,241 @@
         };
 
         async function loadData() {
-            if (!supabaseClient) {
-                alert("Cliente Supabase não inicializado.");
-                return;
-            }
+            if (!supabaseClient) return;
             try {
-                const { data: refuels, error } = await supabaseClient
+                // Fetch vehicles
+                const { data: vData, error: vError } = await supabaseClient.from('vehicles').select('*');
+                if (vError) throw vError;
+                vehiclesList = vData || [];
+
+                populateVehicleSelect();
+                renderVehicleCards();
+
+                // Fetch refuels
+                const { data: rData, error: rError } = await supabaseClient
                     .from('refuels')
-                    .select('*, vehicles(name)')
+                    .select('*, vehicles(name, average_consumption)')
                     .order('date', { ascending: false });
 
-                if (error) throw error;
+                if (rError) throw rError;
+                refuelsList = rData || [];
 
-                const tbody = document.getElementById('refuelsTableBody');
-                tbody.innerHTML = '';
-
-                let totalSpentVal = 0;
-
-                if (!refuels || refuels.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-slate-400">Nenhum abastecimento encontrado no Supabase ainda. Faça um abastecimento no app ou insira dados no Supabase.</td></tr>';
-                    return;
-                }
-
-                refuels.forEach(r => {
-                    totalSpentVal += r.total_cost || 0;
-                    const dateStr = new Date(r.date).toLocaleDateString('pt-BR');
-                    const vehicleName = r.vehicles ? r.vehicles.name : 'Veículo';
-                    const photoHtml = r.photo_uri ? `<a href="${r.photo_uri}" target="_blank" class="text-emerald-600 hover:underline font-medium">Ver Foto</a>` : '<span class="text-slate-300">-</span>';
-
-                    tbody.innerHTML += `
-                        <tr class="hover:bg-slate-50">
-                            <td class="p-4">${dateStr}</td>
-                            <td class="p-4 font-medium text-slate-900">${vehicleName}</td>
-                            <td class="p-4">${r.fuel_type}</td>
-                            <td class="p-4">${r.liters} L</td>
-                            <td class="p-4">R$ ${r.price_per_liter.toFixed(2)}</td>
-                            <td class="p-4 font-semibold text-emerald-700">R$ ${r.total_cost.toFixed(2)}</td>
-                            <td class="p-4">${photoHtml}</td>
-                        </tr>
-                    `;
-                });
-
-                document.getElementById('totalSpent').innerText = `R$ ${totalSpentVal.toFixed(2)}`;
-                const budget = 250.00;
-                document.getElementById('monthlyBudget').innerText = `R$ ${budget.toFixed(2)}`;
-                const remaining = budget - totalSpentVal;
-                document.getElementById('remainingBudget').innerText = `R$ ${remaining.toFixed(2)}`;
+                renderRefuelsTable();
+                updateDashboardStats();
 
             } catch (e) {
                 console.error(e);
-                document.getElementById('refuelsTableBody').innerHTML = `<tr><td colspan="7" class="p-6 text-center text-red-500">Erro ao carregar dados: ${e.message}. Verifique se as tabelas 'vehicles' e 'refuels' foram criadas no Supabase.</td></tr>`;
+                alert("Erro ao carregar dados: " + e.message);
             }
+        }
+
+        function populateVehicleSelect() {
+            const select = document.getElementById('refuelVehicle');
+            select.innerHTML = '';
+            vehiclesList.forEach(v => {
+                select.innerHTML += `<option value="${v.id}">${v.name} (${v.type})</option>`;
+            });
+        }
+
+        function setFuelType(type) {
+            currentFuelType = type;
+            if (type === 'COMUM') {
+                document.getElementById('btnComum').className = "p-2 border rounded-xl font-medium text-xs bg-emerald-50 border-emerald-500 text-emerald-700 transition";
+                document.getElementById('btnAditivada').className = "p-2 border rounded-xl font-medium text-xs bg-white text-slate-600 transition";
+                document.getElementById('refuelPrice').value = '5.89';
+            } else {
+                document.getElementById('btnAditivada').className = "p-2 border rounded-xl font-medium text-xs bg-emerald-50 border-emerald-500 text-emerald-700 transition";
+                document.getElementById('btnComum').className = "p-2 border rounded-xl font-medium text-xs bg-white text-slate-600 transition";
+                document.getElementById('refuelPrice').value = '6.29';
+            }
+            calculateTotal();
+        }
+
+        function calculateTotal() {
+            const price = parseFloat(document.getElementById('refuelPrice').value) || 0;
+            const liters = parseFloat(document.getElementById('refuelLiters').value) || 0;
+            if (price > 0 && liters > 0) {
+                document.getElementById('refuelTotal').value = (price * liters).toFixed(2);
+            }
+        }
+
+        function calculateLiters() {
+            const price = parseFloat(document.getElementById('refuelPrice').value) || 0;
+            const total = parseFloat(document.getElementById('refuelTotal').value) || 0;
+            if (price > 0 && total > 0) {
+                document.getElementById('refuelLiters').value = (total / price).toFixed(2);
+            }
+        }
+
+        function openRefuelModal(refuel = null) {
+            document.getElementById('refuelModal').classList.remove('hidden');
+            document.getElementById('refuelModal').classList.add('flex');
+            if (refuel) {
+                document.getElementById('modalTitle').innerText = "Editar Abastecimento";
+                document.getElementById('editRefuelId').value = refuel.id;
+                document.getElementById('refuelVehicle').value = refuel.vehicle_id;
+                setFuelType(refuel.fuel_type);
+                document.getElementById('refuelPrice').value = refuel.price_per_liter;
+                document.getElementById('refuelLiters').value = refuel.liters;
+                document.getElementById('refuelTotal').value = refuel.total_cost;
+                document.getElementById('refuelOdometer').value = refuel.odometer || '';
+                document.getElementById('refuelFullTank').checked = refuel.is_full_tank;
+                document.getElementById('refuelPhoto').value = refuel.photo_uri || '';
+            } else {
+                document.getElementById('modalTitle').innerText = "Registrar Abastecimento";
+                document.getElementById('editRefuelId').value = '';
+                setFuelType('COMUM');
+                document.getElementById('refuelLiters').value = '';
+                document.getElementById('refuelTotal').value = '';
+                document.getElementById('refuelOdometer').value = '';
+                document.getElementById('refuelFullTank').checked = true;
+                document.getElementById('refuelPhoto').value = '';
+            }
+        }
+
+        function closeRefuelModal() {
+            document.getElementById('refuelModal').classList.remove('flex');
+            document.getElementById('refuelModal').classList.add('hidden');
+        }
+
+        function openBudgetModal() {
+            document.getElementById('inputBudget').value = monthlyBudget;
+            document.getElementById('budgetModal').classList.remove('hidden');
+            document.getElementById('budgetModal').classList.add('flex');
+        }
+
+        function closeBudgetModal() {
+            document.getElementById('budgetModal').classList.remove('flex');
+            document.getElementById('budgetModal').classList.add('hidden');
+        }
+
+        function saveBudget() {
+            const val = parseFloat(document.getElementById('inputBudget').value);
+            if (!isNaN(val) && val >= 0) {
+                monthlyBudget = val;
+                localStorage.setItem('monthly_budget', monthlyBudget.toString());
+                updateDashboardStats();
+                closeBudgetModal();
+            }
+        }
+
+        async function saveRefuel() {
+            const editId = document.getElementById('editRefuelId').value;
+            const vehicleId = parseInt(document.getElementById('refuelVehicle').value);
+            const price = parseFloat(document.getElementById('refuelPrice').value);
+            const liters = parseFloat(document.getElementById('refuelLiters').value);
+            const total = parseFloat(document.getElementById('refuelTotal').value);
+            const odometer = parseFloat(document.getElementById('refuelOdometer').value) || 0;
+            const isFullTank = document.getElementById('refuelFullTank').checked;
+            const photoUri = document.getElementById('refuelPhoto').value.trim() || null;
+
+            if (!liters || !total || !price) {
+                alert("Preencha os campos obrigatórios de litros e valor total.");
+                return;
+            }
+
+            const refuelObj = {
+                id: editId ? parseInt(editId) : Date.now(),
+                vehicle_id: vehicleId,
+                date: editId ? refuelsList.find(r => r.id == editId).date : Date.now(),
+                liters: liters,
+                total_cost: total,
+                price_per_liter: price,
+                fuel_type: currentFuelType,
+                odometer: odometer,
+                is_full_tank: isFullTank,
+                photo_uri: photoUri
+            };
+
+            try {
+                const { error } = await supabaseClient.from('refuels').upsert(refuelObj);
+                if (error) throw error;
+                closeRefuelModal();
+                loadData();
+            } catch (e) {
+                alert("Erro ao salvar: " + e.message);
+            }
+        }
+
+        async function deleteRefuel(id) {
+            if (!confirm("Deseja realmente excluir este abastecimento?")) return;
+            try {
+                const { error } = await supabaseClient.from('refuels').delete().eq('id', id);
+                if (error) throw error;
+                loadData();
+            } catch (e) {
+                alert("Erro ao excluir: " + e.message);
+            }
+        }
+
+        function updateDashboardStats() {
+            let totalSpent = 0;
+            refuelsList.forEach(r => totalSpent += r.total_cost || 0);
+
+            document.getElementById('totalSpentText').innerText = `R$ ${totalSpent.toFixed(2)}`;
+            document.getElementById('monthlyBudgetText').innerText = `R$ ${monthlyBudget.toFixed(2)}`;
+            const remaining = monthlyBudget - totalSpent;
+            document.getElementById('remainingText').innerText = remaining >= 0 ? `Restante: R$ ${remaining.toFixed(2)}` : `Orçamento estourado em R$ ${(-remaining).toFixed(2)}!`;
+
+            const progress = monthlyBudget > 0 ? Math.min((totalSpent / monthlyBudget) * 100, 100) : 0;
+            document.getElementById('budgetProgressBar').style.width = `${progress}%`;
+        }
+
+        function renderVehicleCards() {
+            const grid = document.getElementById('vehicleCardsGrid');
+            grid.innerHTML = '';
+
+            vehiclesList.forEach(v => {
+                const vRefuels = refuelsList.filter(r => r.vehicle_id == v.id);
+                const spent = vRefuels.reduce((acc, r) => acc + (r.total_cost || 0), 0);
+                const liters = vRefuels.reduce((acc, r) => acc + (r.liters || 0), 0);
+                const estRange = liters * (v.average_consumption || 10);
+
+                grid.innerHTML += `
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 space-y-2">
+                        <div class="flex justify-between items-center">
+                            <h3 class="font-bold text-slate-800 text-base">${v.name}</h3>
+                            <span class="text-xs bg-emerald-100 text-emerald-800 font-semibold px-2.5 py-1 rounded-full">${v.type}</span>
+                        </div>
+                        <p class="text-sm text-slate-600">Gasto no mês: <span class="font-semibold text-slate-900">R$ ${spent.toFixed(2)}</span></p>
+                        <p class="text-sm text-slate-600">Abastecido: <span class="font-semibold text-slate-900">${liters.toFixed(2)} L</span></p>
+                        <p class="text-sm text-slate-600">Média: <span class="font-semibold text-slate-900">${v.average_consumption} km/l</span></p>
+                        <p class="text-xs text-amber-600 font-medium pt-1">Autonomia estimada: ~${estRange.toFixed(1)} km</p>
+                    </div>
+                `;
+            });
+        }
+
+        function renderRefuelsTable() {
+            const tbody = document.getElementById('refuelsTableBody');
+            tbody.innerHTML = '';
+
+            if (refuelsList.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-400">Nenhum abastecimento registrado.</td></tr>';
+                return;
+            }
+
+            refuelsList.forEach(r => {
+                const dateStr = new Date(r.date).toLocaleDateString('pt-BR');
+                const vName = r.vehicles ? r.vehicles.name : 'Veículo';
+                const photoLink = r.photo_uri ? `<a href="${r.photo_uri}" target="_blank" class="text-emerald-600 hover:underline">Ver Foto</a>` : '-';
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="p-4 text-slate-600">${dateStr}</td>
+                        <td class="p-4 font-semibold text-slate-900">${vName}</td>
+                        <td class="p-4 text-slate-600">${r.fuel_type}</td>
+                        <td class="p-4 text-slate-600">${r.liters} L</td>
+                        <td class="p-4 text-slate-600">R$ ${r.price_per_liter.toFixed(2)}</td>
+                        <td class="p-4 font-bold text-emerald-700">R$ ${r.total_cost.toFixed(2)}</td>
+                        <td class="p-4 text-slate-600">${r.odometer || '-'} km</td>
+                        <td class="p-4 space-x-2">
+                            <button onclick='openRefuelModal(${JSON.stringify(r)})' class="text-blue-600 hover:underline font-medium text-xs">Editar</button>
+                            <button onclick="deleteRefuel(${r.id})" class="text-red-600 hover:underline font-medium text-xs">Excluir</button>
+                        </td>
+                    </tr>
+                `;
+            });
         }
     </script>
 </body>
