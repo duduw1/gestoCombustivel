@@ -186,7 +186,7 @@
         let vehiclesList = [];
         let refuelsList = [];
         let currentFuelType = 'COMUM';
-        let monthlyBudget = parseFloat(localStorage.getItem('monthly_budget') || '250.00');
+        let monthlyBudget = 250.00;
 
         let isCalculating = false;
 
@@ -209,9 +209,8 @@
                 vehiclesList = vData || [];
 
                 populateVehicleSelect();
-                renderVehicleCards();
 
-                // Fetch budget for current month (YYYY-MM) with fallback to localStorage
+                // Fetch budget for current month (YYYY-MM)
                 const currentMonthYear = new Date().toISOString().slice(0, 7);
                 try {
                     const { data: bData } = await supabaseClient
@@ -239,6 +238,7 @@
                 if (rError) throw rError;
                 refuelsList = rData || [];
 
+                renderVehicleCards();
                 renderRefuelsTable();
                 updateDashboardStats();
 
@@ -327,15 +327,15 @@
             if (refuel) {
                 document.getElementById('modalTitle').innerText = "Editar Abastecimento";
                 document.getElementById('editRefuelId').value = refuel.id;
-                document.getElementById('refuelVehicle').value = refuel.vehicle_id;
-                setFuelType(refuel.fuel_type);
-                document.getElementById('refuelPrice').value = refuel.price_per_liter.toFixed(2);
+                document.getElementById('refuelVehicle').value = refuel.vehicle_id || refuel.vehicleId;
+                setFuelType(refuel.fuel_type || refuel.fuelType);
+                document.getElementById('refuelPrice').value = (refuel.price_per_liter || refuel.pricePerLiter || 0).toFixed(2);
                 document.getElementById('refuelLiters').value = refuel.liters;
-                document.getElementById('refuelTotal').value = refuel.total_cost.toFixed(2);
+                document.getElementById('refuelTotal').value = (refuel.total_cost || refuel.totalCost || 0).toFixed(2);
                 document.getElementById('refuelOdometer').value = refuel.odometer || '';
-                document.getElementById('refuelFullTank').checked = refuel.is_full_tank;
-                document.getElementById('existingPhotoUri').value = refuel.photo_uri || '';
-                if (refuel.photo_uri) {
+                document.getElementById('refuelFullTank').checked = refuel.is_full_tank !== undefined ? refuel.is_full_tank : (refuel.isFullTank !== undefined ? refuel.isFullTank : true);
+                document.getElementById('existingPhotoUri').value = refuel.photo_uri || refuel.photoUri || '';
+                if (refuel.photo_uri || refuel.photoUri) {
                     document.getElementById('photoStatus').innerText = "Foto já anexada anteriormente.";
                 }
             } else {
@@ -467,7 +467,7 @@
 
         function updateDashboardStats() {
             let totalSpent = 0;
-            refuelsList.forEach(r => totalSpent += r.total_cost || 0);
+            refuelsList.forEach(r => totalSpent += (r.total_cost || r.totalCost || 0));
 
             document.getElementById('totalSpentText').innerText = `R$ ${totalSpent.toFixed(2)}`;
             document.getElementById('monthlyBudgetText').innerText = `R$ ${monthlyBudget.toFixed(2)}`;
@@ -483,10 +483,11 @@
             grid.innerHTML = '';
 
             vehiclesList.forEach(v => {
-                const vRefuels = refuelsList.filter(r => r.vehicle_id == v.id);
-                const spent = vRefuels.reduce((acc, r) => acc + (r.total_cost || 0), 0);
-                const liters = vRefuels.reduce((acc, r) => acc + (r.liters || 0), 0);
-                const estRange = liters * (v.average_consumption || 10);
+                const vRefuels = refuelsList.filter(r => (r.vehicle_id == v.id || r.vehicleId == v.id));
+                const spent = vRefuels.reduce((acc, r) => acc + (parseFloat(r.total_cost) || parseFloat(r.totalCost) || 0), 0);
+                const liters = vRefuels.reduce((acc, r) => acc + (parseFloat(r.liters) || 0), 0);
+                const avgCons = parseFloat(v.average_consumption || v.averageConsumption || 10);
+                const estRange = liters * avgCons;
 
                 grid.innerHTML += `
                     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 space-y-2">
@@ -496,7 +497,7 @@
                         </div>
                         <p class="text-sm text-slate-600">Gasto no mês: <span class="font-semibold text-slate-900">R$ ${spent.toFixed(2)}</span></p>
                         <p class="text-sm text-slate-600">Abastecido: <span class="font-semibold text-slate-900">${liters.toFixed(2)} L</span></p>
-                        <p class="text-sm text-slate-600">Média: <span class="font-semibold text-slate-900">${v.average_consumption} km/l</span></p>
+                        <p class="text-sm text-slate-600">Média: <span class="font-semibold text-slate-900">${avgCons} km/l</span></p>
                         <p class="text-xs text-amber-600 font-medium pt-1">Autonomia estimada: ~${estRange.toFixed(1)} km</p>
                     </div>
                 `;
@@ -514,17 +515,22 @@
 
             refuelsList.forEach(r => {
                 const dateStr = new Date(r.date).toLocaleDateString('pt-BR');
-                const vName = r.vehicles ? r.vehicles.name : 'Veículo';
-                const photoLink = r.photo_uri ? `<a href="${r.photo_uri}" target="_blank" class="text-emerald-600 hover:underline font-medium">Ver Foto</a>` : '<span class="text-slate-300">-</span>';
+                const vObj = vehiclesList.find(v => v.id == r.vehicle_id || v.id == r.vehicleId);
+                const vName = r.vehicles ? (r.vehicles.name || (Array.isArray(r.vehicles) ? r.vehicles[0]?.name : '')) : (vObj ? vObj.name : 'Veículo');
+                const photoLink = (r.photo_uri || r.photoUri) ? `<a href="${r.photo_uri || r.photoUri}" target="_blank" class="text-emerald-600 hover:underline font-medium">Ver Foto</a>` : '<span class="text-slate-300">-</span>';
+                const fuelType = r.fuel_type || r.fuelType || 'COMUM';
+                const litersVal = parseFloat(r.liters || 0);
+                const priceVal = parseFloat(r.price_per_liter || r.pricePerLiter || 0);
+                const totalVal = parseFloat(r.total_cost || r.totalCost || 0);
 
                 tbody.innerHTML += `
                     <tr class="hover:bg-slate-50 transition">
                         <td class="p-4 text-slate-600">${dateStr}</td>
                         <td class="p-4 font-semibold text-slate-900">${vName}</td>
-                        <td class="p-4 text-slate-600">${r.fuel_type}</td>
-                        <td class="p-4 text-slate-600">${r.liters} L</td>
-                        <td class="p-4 text-slate-600">R$ ${r.price_per_liter.toFixed(3)}</td>
-                        <td class="p-4 font-bold text-emerald-700">R$ ${r.total_cost.toFixed(2)}</td>
+                        <td class="p-4 text-slate-600">${fuelType}</td>
+                        <td class="p-4 text-slate-600">${litersVal} L</td>
+                        <td class="p-4 text-slate-600">R$ ${priceVal.toFixed(3)}</td>
+                        <td class="p-4 font-bold text-emerald-700">R$ ${totalVal.toFixed(2)}</td>
                         <td class="p-4 text-slate-600">${r.odometer || '-'} km</td>
                         <td class="p-4">${photoLink}</td>
                         <td class="p-4 space-x-2">
