@@ -186,7 +186,7 @@
         let vehiclesList = [];
         let refuelsList = [];
         let currentFuelType = 'COMUM';
-        let monthlyBudget = 250.00;
+        let monthlyBudget = parseFloat(localStorage.getItem('monthly_budget') || '250.00');
 
         let isCalculating = false;
 
@@ -211,16 +211,23 @@
                 populateVehicleSelect();
                 renderVehicleCards();
 
-                // Fetch budget for current month (YYYY-MM)
+                // Fetch budget for current month (YYYY-MM) with fallback to localStorage
                 const currentMonthYear = new Date().toISOString().slice(0, 7);
-                const { data: bData } = await supabaseClient
-                    .from('budgets')
-                    .select('*')
-                    .eq('month_year', currentMonthYear)
-                    .maybeSingle();
+                try {
+                    const { data: bData } = await supabaseClient
+                        .from('budgets')
+                        .select('*')
+                        .eq('month_year', currentMonthYear)
+                        .maybeSingle();
 
-                if (bData && bData.amount) {
-                    monthlyBudget = bData.amount;
+                    if (bData && bData.amount) {
+                        monthlyBudget = bData.amount;
+                        localStorage.setItem('monthly_budget', monthlyBudget.toString());
+                    } else {
+                        monthlyBudget = parseFloat(localStorage.getItem('monthly_budget') || '250.00');
+                    }
+                } catch (err) {
+                    monthlyBudget = parseFloat(localStorage.getItem('monthly_budget') || '250.00');
                 }
 
                 // Fetch refuels
@@ -297,7 +304,7 @@
             } else if (source === 'total') {
                 if (liters > 0 && total > 0) {
                     priceEl.value = (total / liters).toFixed(3);
-                } else if (price > 0 && total > 0) {
+                } else if (price > 0 && liters > 0) {
                     litersEl.value = (total / price).toFixed(2);
                 }
             } else if (source === 'price') {
@@ -364,6 +371,8 @@
             const val = parseNum(document.getElementById('inputBudget').value);
             if (!isNaN(val) && val >= 0) {
                 monthlyBudget = val;
+                localStorage.setItem('monthly_budget', monthlyBudget.toString());
+
                 const currentMonthYear = new Date().toISOString().slice(0, 7);
                 try {
                     await supabaseClient.from('budgets').upsert({
@@ -371,7 +380,7 @@
                         amount: monthlyBudget
                     });
                 } catch (e) {
-                    console.error("Erro ao salvar orçamento:", e);
+                    console.error("Erro ao salvar orçamento no Supabase:", e);
                 }
                 updateDashboardStats();
                 closeBudgetModal();
