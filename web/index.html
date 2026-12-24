@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Gastos - Versão Web</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Supabase JS SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+    <!-- Header -->
+    <header class="bg-emerald-700 text-white shadow-md py-4 px-6 flex justify-between items-center">
+        <div class="flex items-center space-x-3">
+            <span class="text-2xl">⛽</span>
+            <h1 class="text-xl font-bold">Gestor de Combustível - Web</h1>
+        </div>
+        <div id="connectionStatus" class="text-xs bg-emerald-800 px-3 py-1 rounded-full">Conectado ao Supabase ✓</div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-6xl w-full mx-auto p-6 space-y-6">
+        <!-- Dashboard Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                <p class="text-sm text-slate-500">Gasto Total no Mês</p>
+                <h3 id="totalSpent" class="text-3xl font-bold text-emerald-700 mt-1">R$ 0,00</h3>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                <p class="text-sm text-slate-500">Orçamento Mensal</p>
+                <h3 id="monthlyBudget" class="text-3xl font-bold text-slate-700 mt-1">R$ 250,00</h3>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                <p class="text-sm text-slate-500">Saldo Restante</p>
+                <h3 id="remainingBudget" class="text-3xl font-bold text-blue-600 mt-1">R$ 0,00</h3>
+            </div>
+        </div>
+
+        <!-- History Table -->
+        <section class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+            <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                <h2 class="text-lg font-bold text-slate-800">Histórico de Abastecimentos</h2>
+                <button onclick="loadData()" class="text-sm text-emerald-600 hover:underline bg-emerald-50 px-3 py-1.5 rounded-lg font-medium">Atualizar Dados</button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-500 border-b border-slate-100">
+                            <th class="p-4">Data</th>
+                            <th class="p-4">Veículo</th>
+                            <th class="p-4">Combustível</th>
+                            <th class="p-4">Litros</th>
+                            <th class="p-4">Preço/L</th>
+                            <th class="p-4">Total</th>
+                            <th class="p-4">Comprovante</th>
+                        </tr>
+                    </thead>
+                    <tbody id="refuelsTableBody" class="divide-y divide-slate-100">
+                        <tr>
+                            <td colspan="7" class="p-6 text-center text-slate-400">Carregando dados do Supabase...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-100 py-4 text-center text-xs text-slate-400">
+        Gestor de Combustível • Versão Web (Hospedado na Vercel)
+    </footer>
+
+    <!-- Script de Integração -->
+    <script>
+        const SUPABASE_URL = "https://aobhxxgkmbkveozcjprs.supabase.co";
+        const SUPABASE_KEY = "sb_publishable_vOl86rMBbb1KRkMb9GJTwQ_wXoLf5Xs";
+
+        let supabaseClient = null;
+
+        try {
+            supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        } catch (e) {
+            console.error("Erro ao inicializar Supabase:", e);
+        }
+
+        window.onload = function() {
+            loadData();
+        };
+
+        async function loadData() {
+            if (!supabaseClient) {
+                alert("Cliente Supabase não inicializado.");
+                return;
+            }
+            try {
+                const { data: refuels, error } = await supabaseClient
+                    .from('refuels')
+                    .select('*, vehicles(name)')
+                    .order('date', { ascending: false });
+
+                if (error) throw error;
+
+                const tbody = document.getElementById('refuelsTableBody');
+                tbody.innerHTML = '';
+
+                let totalSpentVal = 0;
+
+                if (!refuels || refuels.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-slate-400">Nenhum abastecimento encontrado no Supabase ainda. Faça um abastecimento no app ou insira dados no Supabase.</td></tr>';
+                    return;
+                }
+
+                refuels.forEach(r => {
+                    totalSpentVal += r.total_cost || 0;
+                    const dateStr = new Date(r.date).toLocaleDateString('pt-BR');
+                    const vehicleName = r.vehicles ? r.vehicles.name : 'Veículo';
+                    const photoHtml = r.photo_uri ? `<a href="${r.photo_uri}" target="_blank" class="text-emerald-600 hover:underline font-medium">Ver Foto</a>` : '<span class="text-slate-300">-</span>';
+
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-50">
+                            <td class="p-4">${dateStr}</td>
+                            <td class="p-4 font-medium text-slate-900">${vehicleName}</td>
+                            <td class="p-4">${r.fuel_type}</td>
+                            <td class="p-4">${r.liters} L</td>
+                            <td class="p-4">R$ ${r.price_per_liter.toFixed(2)}</td>
+                            <td class="p-4 font-semibold text-emerald-700">R$ ${r.total_cost.toFixed(2)}</td>
+                            <td class="p-4">${photoHtml}</td>
+                        </tr>
+                    `;
+                });
+
+                document.getElementById('totalSpent').innerText = `R$ ${totalSpentVal.toFixed(2)}`;
+                const budget = 250.00;
+                document.getElementById('monthlyBudget').innerText = `R$ ${budget.toFixed(2)}`;
+                const remaining = budget - totalSpentVal;
+                document.getElementById('remainingBudget').innerText = `R$ ${remaining.toFixed(2)}`;
+
+            } catch (e) {
+                console.error(e);
+                document.getElementById('refuelsTableBody').innerHTML = `<tr><td colspan="7" class="p-6 text-center text-red-500">Erro ao carregar dados: ${e.message}. Verifique se as tabelas 'vehicles' e 'refuels' foram criadas no Supabase.</td></tr>`;
+            }
+        }
+    </script>
+</body>
+</html>
